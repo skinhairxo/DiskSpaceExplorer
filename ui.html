@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Disk Space Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23155e63'/%3E%3Cpath d='M3 4h10v2H3zM3 7h7v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17201f;--mute:#5b6967;--line:#dce2e0;--bar:#2b8a8f;--track:#e6ebea;--accent:#155e63;--on:#fff;--hover:#eaf1f0;--warn:#8a4b08;--warnbg:#fdf1dd;--bad:#a8261c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141918;--card:#1c2322;--ink:#e8eeec;--mute:#9caaa7;--line:#303a38;--bar:#3fa3a8;--track:#2a3332;--accent:#7fd0d3;--on:#0d2022;--hover:#243030;--warn:#f0c07a;--warnbg:#33290f;--bad:#ff9a8f;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px}
+button:hover{background:var(--hover)}
+button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
+button.main:hover{filter:brightness(1.1)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+h1{font-size:26px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.mute{color:var(--mute)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+#start,#scan{max-width:640px;width:100%;margin:auto;padding:32px 24px}
+.drive{display:block;width:100%;text-align:left;padding:16px 18px;margin-top:12px;border-radius:8px}
+.drive b{font-size:16px;font-weight:600}
+.drive .r{float:right}
+.meter{height:8px;background:var(--track);border-radius:4px;overflow:hidden;margin:10px 0 6px}
+.meter i{display:block;height:100%;background:var(--bar)}
+#main{display:flex;flex-direction:column;flex:1;min-height:0}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px 0}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top b{font-size:16px;font-weight:600}
+.top .sp{flex:1}
+nav{display:flex;gap:4px;margin-top:8px}
+nav button{border:0;background:none;border-radius:0;padding:8px 12px;border-bottom:3px solid transparent;color:var(--mute)}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--bar);font-weight:600}
+#gap{background:var(--warnbg);color:var(--warn);padding:9px 20px;display:flex;gap:12px;align-items:center}
+#gap span{flex:1}
+#gap button{color:var(--ink)}
+.tools{padding:12px 20px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tools input{width:220px}
+.tools input,.tools select{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 10px}
+.crumb{border:0;background:none;padding:4px 6px}
+.crumb:last-of-type{font-weight:600}
+.chip{border-radius:14px;padding:4px 11px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 20px 12px}
+#view{flex:1;overflow:auto;padding:0 20px 20px;outline:0}
+.row{display:grid;grid-template-columns:22px minmax(160px,1fr) minmax(80px,26%) 84px 96px 78px;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-top-width:0;padding:7px 12px;min-height:40px}
+.row:first-child{border-top-width:1px;border-radius:8px 8px 0 0}
+.row:last-child{border-radius:0 0 8px 8px}
+.row.dir{cursor:pointer}
+.row:hover{background:var(--hover)}
+.row svg{width:18px;height:18px;display:block}
+.row .n{min-width:0}
+.row .n>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n button{border:0;background:none;padding:0;text-align:left;max-width:100%}
+.row .n small{color:var(--mute);font-size:12px}
+.row .size{text-align:right;font-weight:600}
+.row .date{color:var(--mute);text-align:right}
+.bar{display:flex;align-items:center;gap:8px}
+.bar u{flex:1;height:8px;background:var(--track);border-radius:4px;overflow:hidden;text-decoration:none}
+.bar i{display:block;height:100%;background:var(--bar);border-radius:4px}
+.bar em{font-style:normal;color:var(--mute);width:38px;text-align:right}
+.acts{display:flex;justify-content:flex-end;gap:2px}
+.acts button{border:0;background:none;padding:6px;border-radius:6px}
+.acts button:hover{background:var(--track)}
+.empty{padding:48px 0;text-align:center;color:var(--mute)}
+.note{padding:12px 4px;color:var(--mute)}
+.spot{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin-bottom:10px}
+.spot h2{font-size:16px;font-weight:600;margin:0;display:flex;justify-content:space-between;gap:12px}
+.spot p{margin:4px 0;max-width:75ch}
+.spot ul{list-style:none;margin:8px 0 0;padding:0}
+.spot li{display:flex;gap:12px;align-items:baseline}
+.spot li button{border:0;background:none;padding:3px 0;color:var(--accent);text-align:left;overflow-wrap:anywhere;flex:1}
+.spot li button:hover{text-decoration:underline}
+#foot{border-top:1px solid var(--line);background:var(--card);padding:9px 20px;display:flex;gap:12px;align-items:center}
+#foot span{flex:1}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:22px;max-width:480px;width:calc(100% - 32px)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}
+dialog p{margin:0 0 10px;overflow-wrap:anywhere}
+dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media(max-width:760px){.row{grid-template-columns:22px minmax(0,1fr) 80px 76px}.row .bar,.row .date{display:none}}
+</style></head><body>
+<section id="start" hidden><h1>Where did your space go?</h1>
+<p class="mute">Pick a drive to scan. Nothing gets changed or deleted by scanning.</p><div id="drives"></div><p id="adm" hidden><button id="adm1">Restart as administrator</button> <span class="mute">Optional. Lets the scan see protected folders too.</span></p></section>
+<section id="scan" hidden><h1 id="sbytes" class="num"></h1><p id="sinfo" class="num mute"></p><div class="meter"><i id="sbar"></i></div>
+<p id="scur" class="mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></p><button id="stop">Stop</button></section>
+<section id="main" hidden>
+<header><div class="top"><b id="dname"></b><span id="dinfo" class="mute num"></span><span class="sp"></span><button id="again">Scan again</button><button id="other">Other drive</button></div>
+<nav role="tablist"><button role="tab" data-t="folders">Folders</button><button role="tab" data-t="files">Biggest files</button><button role="tab" data-t="spots">Usual suspects</button></nav></header>
+<div id="gap" hidden><span></span><button id="adm2">Restart as administrator</button></div>
+<div class="tools" id="tools"></div><div class="chips" id="chips" hidden></div>
+<div id="view" tabindex="-1"></div>
+<div id="foot" hidden><span></span><button id="bin">Open Recycle Bin</button></div>
+</section>
+<dialog id="dlg"><h2></h2><p class="p1"></p><p class="p2 mute"></p><div></div></dialog>
+<script>
+const $=s=>document.querySelector(s),token=location.hash.slice(1);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e&&a!=='role'?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
+const size=b=>{const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1000&&i<4){b/=1024;i++}return(i>2&&b<100?b.toFixed(1):Math.round(b))+' '+u[i]};
+const num=n=>n.toLocaleString('en-GB'),date=t=>t>0?new Date(t*1000).toLocaleDateString(undefined,{month:'short',year:'numeric'}):'';
+const I={dir:'<path d="M2 5a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" fill="var(--bar)"/>',
+file:'<path d="M4.5 2h6L14 5.500V16h-9.500z M10.500 2v3.500H14" fill="none" stroke="currentColor" stroke-width="1.300" opacity=".6"/>',
+show:'<path d="M7 4H3v11h11v-4M10 3h5v5M15 3 8 10" fill="none" stroke="currentColor" stroke-width="1.500"/>',
+bin:'<path d="M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10M7.500 8v4M10.500 8v4" fill="none" stroke="currentColor" stroke-width="1.500"/>',
+lock:'<path d="M5 8V6a4 4 0 0 1 8 0v2M4 8h10v7H4z" fill="none" stroke="currentColor" stroke-width="1.500"/>'};
+const icon=n=>{const s=el('span');s.innerHTML=`<svg viewBox="0 0 18 18" aria-hidden="true">${I[n]}</svg>`;return s};
+async function api(p,body){let r;try{r=await fetch('/api/'+p,{method:body?'POST':'GET',headers:{'X-Token':token},body:body&&JSON.stringify(body)})}catch{gone();throw 0}
+ if(r.status===403){gone();throw 0}const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+let dead=false;
+function gone(){if(dead)return;dead=true;document.body.replaceChildren(el('div',{className:'empty'},'The app has closed. Close this window and open Disk Space Explorer again.'))}
+async function alive(){for(;;){try{const r=await fetch('/api/alive',{headers:{'X-Token':token}}),d=r.body.getReader();while(!(await d.read()).done);}catch{}if(dead)return;await new Promise(r=>setTimeout(r,1000))}}
+function ask(title,p1,p2,buttons){const d=$('#dlg');d.querySelector('h2').textContent=title;d.querySelector('.p1').textContent=p1;d.querySelector('.p2').textContent=p2||'';
+ return new Promise(res=>{let v=null;d.querySelector('div').replaceChildren(...buttons.map(([t,c,x])=>el('button',{className:c,onclick(){v=x;d.close()}},t)));d.onclose=()=>res(v);d.showModal()})}
+const tell=(t,m)=>ask(t,m,'',[['OK','main',1]]);
+const show=id=>['start','scan','main'].forEach(s=>$('#'+s).hidden=s!==id);
+let st={},tab='folders',here='',kind='',query='',months=0,binned=0,seq=0;
+
+async function start(){show('start');const[ds,s]=await Promise.all([api('drives'),api('status')]);st=s;$('#adm').hidden=s.admin;
+ $('#drives').replaceChildren(...ds.map(d=>{const m=el('div',{className:'meter'}),i=el('i');i.style.width=d.used/d.total*100+'%';m.append(i);
+ return el('button',{className:'drive',onclick:()=>scan(d.path)},el('span',{className:'r num'},size(d.used)+' used'),el('b',{},`${d.label} (${d.path.replace(/\\$/,'')})`),m,el('span',{className:'mute num'},`${size(d.total-d.used)} free of ${size(d.total)}`))}))}
+async function scan(p){try{await api('scan',{path:p})}catch(e){if(e)tell('Can’t scan',e.message);return}poll()}
+async function poll(){show('scan');for(;;){const s=await api('status');if(!s.scanning){st=s;if(s.root)return ready();return start()}
+ $('#sbytes').textContent=size(s.bytes)+' found so far';$('#sinfo').textContent=`${num(s.files)} files. This drive has ${size(s.used)} in use.`;$('#sbar').style.width=Math.min(100,s.bytes/s.used*100)+'%';$('#scur').textContent=s.current;
+ await new Promise(r=>setTimeout(r,250))}}
+function ready(){show('main');here=st.root;tab='folders';kind=query='';months=0;
+ $('#dname').textContent=st.root.replace(/\\$/,'');$('#dinfo').textContent=`${size(st.used)} used, ${size(st.total-st.used)} free. ${num(st.files)} files.`;
+ const g=st.used-st.found,big=g>5*2**30&&g>st.used*.02;$('#gap').hidden=!big;
+ if(big){$('#gap span').textContent=`${size(g)} is in use that this scan couldn’t see.`+(st.admin?' That is usually restore points or space the drive reserves for itself.':' Restarting as administrator usually finds most of it.');$('#adm2').hidden=st.admin}
+ render()}
+function go(p){here=p;tab='folders';render()}
+function row(x,max,whole,sub){const pc=whole?x.size/whole*100:0,b=el('i');b.style.width=(max?x.size/max*100:0)+'%';
+ const name=x.dir?el('button',{title:x.path,onclick(e){e.stopPropagation();go(x.path)}},x.name):el('span',{title:x.path},x.name);
+ const r=el('div',{className:'row'+(x.dir?' dir':'')},icon(x.dir?'dir':'file'),el('div',{className:'n'},name,...(sub?[sub]:[])),
+ el('div',{className:'bar'},el('u',{},b),el('em',{className:'num'},pc>=1?Math.round(pc)+'%':x.size?'<1%':'')),el('div',{className:'size num'},x.denied&&!x.size?'No access':size(x.size)),el('div',{className:'date num'},date(x.mtime)),
+ el('div',{className:'acts'},el('button',{title:'Show in Explorer','aria-label':'Show '+x.name+' in Explorer',onclick(e){e.stopPropagation();api('reveal',{path:x.path}).catch(e=>e&&tell('Can’t open',e.message))}},icon('show')),
+ el('button',{title:x.keep?'Why you can’t delete this here':'Move to Recycle Bin','aria-label':(x.keep?'Why you can’t delete ':'Delete ')+x.name,className:x.keep?'':'danger',onclick(e){e.stopPropagation();x.keep?tell('Protected',x.keep):del(x)}},icon(x.keep?'lock':'bin'))));
+ if(x.dir)r.onclick=()=>go(x.path);return r}
+const risk=p=>/\.(a?vhdx?|vdi|vmdk|qcow2)$/i.test(p)?'Careful: this file holds a whole virtual system (WSL, Docker or a virtual machine). Everything in it goes too. ':/[\\/](steamapps|epic games|xboxgames|riot games|gog games)([\\/]|$)/i.test(p)?'This is part of a game. Uninstalling from its launcher is cleaner. ':/[\\/]appdata[\\/]/i.test(p)?'A program stores its data here. Deleting it can reset that program or lose what it saved. ':'';
+async function del(x){if(!await ask(`Move to Recycle Bin?`,x.path,`${risk(x.path)}${size(x.size)}${x.dir?`, ${num(x.count)} files`:''}. You can restore it from the Recycle Bin. The space is freed once you empty the bin.`,[['Cancel','',null],['Move to Recycle Bin','main',1]]))return;
+ try{const r=await api('recycle',{path:x.path});binned+=r.size;$('#foot').hidden=false;$('#foot span').textContent=`${size(binned)} moved to the Recycle Bin. Empty the bin to free the space.`}catch(e){if(e)await tell('Not deleted',e.message)}
+ const y=$('#view').scrollTop;await render();$('#view').scrollTop=y}
+async function render(){const n=++seq;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+ const v=$('#view'),T=$('#tools'),C=$('#chips');
+ try{
+ if(tab==='folders'){const d=await api('dir?path='+encodeURIComponent(here));if(n!==seq)return;C.hidden=true;T.hidden=false;let p=d.root;const cr=[el('button',{className:'crumb',onclick:()=>go(d.root)},d.root)];
+  for(const s of d.segs||[]){p=p.endsWith(d.root[d.root.length-1])&&p===d.root&&/[\\/]$/.test(p)?p+s:p+(d.root.includes('\\')?'\\':'/')+s;const q=p;cr.push(el('span',{className:'mute'},'›'),el('button',{className:'crumb',onclick:()=>go(q)},s))}
+  T.replaceChildren(el('button',{disabled:!d.segs,title:'Up one folder (Backspace)',id:'up',onclick(){cr.length>1&&cr[cr.length-3].click()}},'↑ Up'),...cr,el('span',{className:'sp',style:'flex:1'}),el('span',{className:'mute num'},`${size(d.size)}, ${num(d.count)} files`));
+  const max=d.items[0]?.size;v.replaceChildren(d.items.length?el('div',{},...d.items.map(x=>row(x,max,d.size,x.dir?el('small',{},num(x.count)+(x.count===1?' file':' files')):null))):el('div',{className:'empty'},d.denied?'Windows didn’t allow access to this folder.':'This folder is empty.'));
+  if(d.restCount)v.append(el('div',{className:'note'},`${num(d.restCount)} smaller items not shown, ${size(d.restSize)} together.`));v.scrollTop=0}
+ else if(tab==='files'){const d=await api(`top?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&months=${months}`);if(n!==seq)return;T.hidden=C.hidden=false;
+  if(!$('#q')){const s=el('select',{id:'age','aria-label':'Last changed',onchange(){months=+s.value;render()}},...[[0,'Any age'],[6,'Not changed in 6 months'],[12,'Not changed in 1 year'],[24,'Not changed in 2 years']].map(([a,b])=>el('option',{value:a},b)));s.value=months;let t;
+   T.replaceChildren(el('input',{id:'q',type:'search',placeholder:'Search file names',value:query,oninput(e){query=e.target.value;clearTimeout(t);t=setTimeout(render,200)}}),s,el('span',{style:'flex:1'}),el('span',{id:'sum',className:'mute num'}))}
+  $('#sum').textContent=`${num(d.count)} files, ${size(d.size)}`;
+  C.replaceChildren(...[{kind:'',label:'All'},...d.kinds].map(k=>el('button',{className:'chip num','aria-pressed':String(kind===k.kind),onclick(){kind=k.kind;render()}},k.label||`${k.kind} ${size(k.size)}`)));
+  const max=d.items[0]?.size;v.replaceChildren(d.items.length?el('div',{},...d.items.map(x=>{const dir=x.path.slice(0,-x.name.length).replace(/(.)[\\/]$/,'$1');return row(x,max,st.used,el('button',{title:'Open this folder',onclick(){go(/:$/.test(dir)?dir+'\\':dir)}},el('small',{},dir)))})):el('div',{className:'empty'},'No files match.'));
+  if(d.count>d.items.length&&d.items.length)v.append(el('div',{className:'note'},`Showing the ${d.items.length} biggest.`));v.scrollTop=0}
+ else{const d=await api('spots');if(n!==seq)return;C.hidden=true;T.hidden=false;T.replaceChildren(el('span',{className:'mute'},'Places that often take up a lot of space, and how to clear each one safely.'));
+  v.replaceChildren(...(d.length?d.map(s=>el('div',{className:'spot'},el('h2',{},el('span',{},s.title),el('span',{className:'num'},size(s.size))),el('p',{},s.why),el('p',{className:'mute'},s.how),el('ul',{},...s.items.map(i=>el('li',{},el('button',{onclick:()=>go(i.dir?i.path:i.path.replace(/[\\/][^\\/]*$/,m=>/^.:[\\/][^\\/]*$/.test(i.path)?'\\':''))},i.path),el('span',{className:'mute num'},size(i.size))))))):[el('div',{className:'empty'},'None of the usual places are taking up much space.')]))}
+ }catch(e){if(e){if(here!==st.root){here=st.root;return render()}tell('Something went wrong',e.message)}}}
+async function admin(){try{await api('elevate',{});dead=true;document.body.replaceChildren(el('div',{className:'empty'},'The app is reopening as administrator. You can close this window.'));window.close()}catch(e){if(e)tell('Still running normally',e.message)}}
+$('#adm1').onclick=$('#adm2').onclick=admin;$('#stop').onclick=()=>api('cancel',{});$('#again').onclick=()=>scan(st.root);$('#other').onclick=start;$('#bin').onclick=()=>api('bin',{});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+addEventListener('keydown',e=>{if(e.key==='Backspace'&&!/INPUT|SELECT/.test(e.target.tagName)&&!$('#main').hidden&&tab==='folders'&&!$('#dlg').open)$('#up')?.click()});
+(async()=>{alive();const s=await api('status');if(s.auto)scan(s.auto);else if(s.scanning)poll();else if(s.root){st=s;ready()}else start()})();
+</script></body></html>
